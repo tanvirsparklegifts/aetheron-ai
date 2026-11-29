@@ -2,6 +2,12 @@
 
 This is an execution checklist, not evidence that the tests have passed. Run it against a non-production Supabase project with two dedicated test accounts before enabling file intake.
 
+## Feature-flag setup
+
+- The web UI is disabled unless `NEXT_PUBLIC_AETHERON_FILE_IMPORT_ENABLED=true` is explicitly set at build time.
+- Keep the flag unset or `false` in the public production build until every release gate below has passed.
+- Enable it only in an isolated non-production preview with dedicated test accounts; changing a repository variable requires a new frontend build/deployment.
+
 ## Test identities and setup
 
 - Create two independent authenticated users, **User A** and **User B**.
