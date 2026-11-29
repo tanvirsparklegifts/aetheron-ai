@@ -124,8 +124,11 @@ export default function UniversalFileImport({ session }: { session: Session | nu
           processing_status: "stored",
         });
         if (metadataError) {
-          await supabase.storage.from(BUCKET).remove([storagePath]);
-          throw new Error("File bytes uploaded but metadata could not be saved for " + sourceName + ". " + metadataError.message);
+          const { error: cleanupError } = await supabase.storage.from(BUCKET).remove([storagePath]);
+          const cleanupMessage = cleanupError
+            ? " Cleanup also failed; an orphaned private object may remain: " + cleanupError.message
+            : " The uploaded object was removed.";
+          throw new Error("Metadata could not be saved for " + sourceName + ". " + metadataError.message + cleanupMessage);
         }
         uploaded += 1;
       }
@@ -143,34 +146,44 @@ export default function UniversalFileImport({ session }: { session: Session | nu
   const downloadFile = async (file: StoredFile) => {
     if (!supabase) return;
     setError("");
-    const { data, error: signedError } = await supabase.storage.from(BUCKET).createSignedUrl(file.storage_path, 60, { download: file.source_name });
-    if (signedError || !data?.signedUrl) {
-      setError("Could not create a secure download link: " + (signedError?.message || "Unknown error"));
-      return;
+    try {
+      const { data, error: signedError } = await supabase.storage.from(BUCKET).createSignedUrl(file.storage_path, 60, { download: file.source_name });
+      if (signedError || !data?.signedUrl) {
+        setError("Could not create a secure download link: " + (signedError?.message || "Unknown error"));
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = data.signedUrl;
+      link.download = file.source_name;
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (cause) {
+      setError("Download failed: " + (cause instanceof Error ? cause.message : "Unknown error"));
     }
-    const link = document.createElement("a");
-    link.href = data.signedUrl;
-    link.download = file.source_name;
-    link.rel = "noopener";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
   };
 
   const deleteFile = async (file: StoredFile) => {
     if (!supabase || busy || !window.confirm("Permanently delete " + file.source_name + "?")) return;
     setBusy(true);
     setError("");
-    const { error: storageError } = await supabase.storage.from(BUCKET).remove([file.storage_path]);
-    if (storageError) {
-      setError("Could not delete stored file: " + storageError.message);
+    try {
+      const { error: storageError } = await supabase.storage.from(BUCKET).remove([file.storage_path]);
+      if (storageError) {
+        setError("Could not delete stored file: " + storageError.message);
+        return;
+      }
+      const { error: rowError } = await supabase.from("knowledge_files").delete().eq("id", file.id).eq("user_id", session?.user.id);
+      if (rowError) {
+        setError("File bytes were removed, but metadata cleanup failed: " + rowError.message);
+      }
+      await refresh();
+    } catch (cause) {
+      setError("Delete failed: " + (cause instanceof Error ? cause.message : "Unknown error"));
+    } finally {
       setBusy(false);
-      return;
     }
-    const { error: rowError } = await supabase.from("knowledge_files").delete().eq("id", file.id).eq("user_id", session?.user.id);
-    if (rowError) setError("File bytes were removed, but metadata cleanup failed: " + rowError.message);
-    await refresh();
-    setBusy(false);
   };
 
   const visibleFiles = loadedForUserId === session?.user.id ? files : [];
