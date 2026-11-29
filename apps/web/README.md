@@ -16,7 +16,7 @@ Open http://localhost:3000.
 - AI chat through the cloud API, with conversation and message persistence paths.
 - Knowledge workspace for bounded text-document import.
 - Browser speech input and optional browser-provided reply speech where supported.
-- A universal private-file intake UI exists on `feat/universal-file-import` only; it is not part of the published `main` frontend.
+- Universal private-file intake is feature-flagged and disabled by default. Set `NEXT_PUBLIC_AETHERON_FILE_IMPORT_ENABLED=true` only in an isolated non-production preview after configuring its private Supabase bucket and test accounts.
 - Basic memory, project/task, and web-research interfaces.
 - Browser speech input where supported.
 
