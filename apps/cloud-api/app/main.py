@@ -146,18 +146,29 @@ class MemoryCreate(BaseModel):
     memory: str = Field(min_length=1, max_length=4000)
     category: str = Field(default="general", min_length=1, max_length=80)
 
+    @field_validator("memory", "category")
+    @classmethod
+    def validate_nonblank_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Memory and category cannot be blank")
+        return cleaned
+
 
 class MemoryUpdate(BaseModel):
     memory: str | None = Field(default=None, min_length=1, max_length=4000)
     category: str | None = Field(default=None, min_length=1, max_length=80)
     is_active: bool | None = None
 
-    @field_validator("category")
+    @field_validator("memory", "category")
     @classmethod
-    def validate_category(cls, value: str | None) -> str | None:
-        if value is not None and not value.strip():
-            raise ValueError("Category cannot be blank")
-        return value
+    def validate_optional_nonblank_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Memory and category cannot be blank")
+        return cleaned
 
 
 async def supabase_rest(request: Request, method: str, path: str, body: dict | None = None):
