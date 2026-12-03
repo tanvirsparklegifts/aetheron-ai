@@ -85,6 +85,7 @@ def test_create_memory_uses_authenticated_user_and_rls(monkeypatch) -> None:
         assert path == "memories"
         assert body["user_id"] == "test-user"
         assert body["memory"] == "Prefers concise Bangla explanations."
+        assert body["category"] == "preference"
         return [{"id": "memory-1", **body, "is_active": True}]
 
     monkeypatch.setattr("app.main.require_authenticated_user", fake_authenticated_user)
@@ -92,7 +93,7 @@ def test_create_memory_uses_authenticated_user_and_rls(monkeypatch) -> None:
     response = client.post(
         "/api/v1/memories",
         headers={"Authorization": "Bearer test-session"},
-        json={"memory": "  Prefers concise Bangla explanations.  ", "category": "preference"},
+        json={"memory": "  Prefers concise Bangla explanations.  ", "category": "  preference  "},
     )
     assert response.status_code == 201
     assert response.json()["memory"]["user_id"] == "test-user"
@@ -148,3 +149,33 @@ def test_chat_includes_relevant_knowledge_as_untrusted_reference(monkeypatch) ->
         json={"messages": [{"role": "user", "content": "Explain the Aetheron project"}]},
     )
     assert response.status_code == 200
+
+
+
+def test_create_memory_rejects_whitespace_only_fields() -> None:
+    for payload in (
+        {"memory": "   ", "category": "general"},
+        {"memory": "A valid memory", "category": "   "},
+    ):
+        response = client.post(
+            "/api/v1/memories",
+            headers={"Authorization": "Bearer test-session"},
+            json=payload,
+        )
+        assert response.status_code == 422
+
+
+def test_update_memory_rejects_whitespace_only_fields(monkeypatch) -> None:
+    async def fake_rest(*args, **kwargs):
+        raise AssertionError("Supabase must not be called for invalid input")
+
+    monkeypatch.setattr("app.main.require_authenticated_user", fake_authenticated_user)
+    monkeypatch.setattr("app.main.supabase_rest", fake_rest)
+
+    for payload in ({"memory": "   "}, {"category": "   "}):
+        response = client.patch(
+            "/api/v1/memories/00000000-0000-0000-0000-000000000001",
+            headers={"Authorization": "Bearer test-session"},
+            json=payload,
+        )
+        assert response.status_code == 422
