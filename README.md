@@ -33,6 +33,8 @@ AETHERON is a privacy-first personal executive intelligence platform with a shar
 - integrations: connector boundaries
 - docs: product, architecture, threat model, API and data design
 
+See [docs/ENGINEERING_WALKTHROUGH.md](docs/ENGINEERING_WALKTHROUGH.md) for the current implementation map, API boundaries, local verification steps, security limitations, and technical discussion topics.
+
 ## Run locally
 Web:
     cd apps/web
