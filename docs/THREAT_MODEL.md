@@ -26,3 +26,8 @@ Never request or store seed phrases, private keys, or passwords in chat memory. 
 
 ## Validation before beta
 Cross-tenant tests; prompt-injection red team; secret canaries in prompts/logs/traces/crash reports; approval bypass/replay tests; device revocation tests; backup restoration; independent penetration test before high-risk integrations.
+
+
+## Current preview rate-limit boundary
+
+The current API guard is an in-memory, per-process sliding-window limiter keyed by the request client's IP address. It is covered by deterministic boundary, expiry, and key-isolation tests, but it is **not a distributed control**: multiple Render instances/workers do not share counters, and proxy/client-IP trust must be verified in deployment. Before public beta, move enforcement to a shared Redis-compatible store or an equivalent managed gateway limiter, configure trusted proxy handling explicitly, and add abuse telemetry/alerts. Do not treat the current preview limiter as production-grade protection.
